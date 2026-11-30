@@ -1,4 +1,3 @@
-
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getYearOptions } from '../../../src/utils/getYearOptions'
 
