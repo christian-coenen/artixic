@@ -17,15 +17,11 @@ const SubmissionsFormsSection = ({
     onSubmissionTypeChange,
     imageFile,
     onImageChange,
-    title,
-    onTitleChange,
-    description,
-    onDescriptionChange,
+    artworkForm,
+    onArtworkFormChange,
     yearOptions,
-    creationYear,
-    onCreationYearChange,
-    authors,
-    onAuthorsChange,
+    collectionForm,
+    onCollectionFormChange,
     email,
     onEmailChange,
     validationErrors,
@@ -33,6 +29,8 @@ const SubmissionsFormsSection = ({
     onSubmit,
     submissionError,
 }) => {
+    const isArtworkSubmission = submissionType === 'artwork'
+    const isCollectionSubmission = submissionType === 'collection'
 
     return (
         <section className="submissions-forms-section">
@@ -58,109 +56,174 @@ const SubmissionsFormsSection = ({
                         </div>
                     </section>
 
-                    <section className="submissions-forms-subsection">
-                        <h2 className="submissions-forms-header">
-                            Upload artwork
-                        </h2>
+                    {isArtworkSubmission && (
+                        <>
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Upload artwork
+                                </h2>
 
-                        <div className="submissions-forms-control">
-                            <ImageUpload
-                                file={imageFile}
-                                onFileChange={onImageChange}
-                                error={validationErrors.image}
-                                required
-                            />
-                        </div>
-                    </section>
+                                <div className="submissions-forms-control">
+                                    <ImageUpload
+                                        file={imageFile}
+                                        onFileChange={onImageChange}
+                                        error={validationErrors.image}
+                                        required
+                                    />
+                                </div>
+                            </section>
 
-                    <section className="submissions-forms-subsection">
-                        <h2 className="submissions-forms-header">
-                            Title
-                        </h2>
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Title
+                                </h2>
 
-                        <div className="submissions-forms-control">
-                            <TextField
-                                value={title}
-                                onChange={onTitleChange}
-                                maxLength={200}
-                                showCharacterCount
-                                error={validationErrors.title}
-                                size="large"
-                                placeholder="Enter the title of the artwork"
-                                required
-                            />
-                        </div>
-                    </section>
+                                <div className="submissions-forms-control">
+                                    <TextField
+                                        value={artworkForm.title}
+                                        onChange={(value) => onArtworkFormChange('title', value)}
+                                        maxLength={200}
+                                        showCharacterCount
+                                        error={validationErrors.title}
+                                        size="large"
+                                        placeholder="Enter the title of the artwork"
+                                        required
+                                    />
+                                </div>
+                            </section>
 
-                    <section className="submissions-forms-subsection">
-                        <h2 className="submissions-forms-header">
-                            Description (optional)
-                        </h2>
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Description (optional)
+                                </h2>
 
-                        <div className="submissions-forms-control">
-                            <TextField
-                                value={description}
-                                onChange={onDescriptionChange}
-                                maxLength={2000}
-                                showCharacterCount
-                                size="large"
-                                multiline
-                                rows={8}
-                                placeholder="Enter the description of the artwork"
-                            />
-                        </div>
-                    </section>
+                                <div className="submissions-forms-control">
+                                    <TextField
+                                        value={artworkForm.description}
+                                        onChange={(value) => onArtworkFormChange('description', value)}
+                                        maxLength={2000}
+                                        showCharacterCount
+                                        size="large"
+                                        multiline
+                                        rows={8}
+                                        placeholder="Enter the description of the artwork"
+                                    />
+                                </div>
+                            </section>
 
-                    <section className="submissions-forms-subsection">
-                        <h2 className="submissions-forms-header">
-                            Creation year
-                        </h2>
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Creation year
+                                </h2>
 
-                        <p className="submissions-forms-body">
-                            Enter the year the artwork was created, not the year it was submitted to ARTIXIC.
-                        </p>
+                                <p className="submissions-forms-body">
+                                    Enter the year the artwork was created, not the year it was submitted to ARTIXIC.
+                                </p>
 
-                        <div className="submissions-forms-control">
-                            <SearchableDropdown
-                                options={yearOptions}
-                                value={creationYear}
-                                onChange={onCreationYearChange}
-                                error={validationErrors.creationYear}
-                                placeholder="Select a year"
-                                searchPlaceholder="Search years..."
-                                emptyMessage="No years found"
-                                required
-                            />
-                        </div>
-                    </section>
+                                <div className="submissions-forms-control">
+                                    <SearchableDropdown
+                                        options={yearOptions}
+                                        value={artworkForm.creationYear}
+                                        onChange={(value) => onArtworkFormChange('creationYear', value)}
+                                        error={validationErrors.creationYear}
+                                        placeholder="Select a year"
+                                        searchPlaceholder="Search years..."
+                                        emptyMessage="No years found"
+                                        required
+                                    />
+                                </div>
+                            </section>
 
-                    <section className="submissions-forms-subsection">
-                        <h2 className="submissions-forms-header">
-                            Authors
-                        </h2>
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Authors
+                                </h2>
 
-                        <p className="submissions-forms-body">
-                            Add up to 5 authors.
-                        </p>
+                                <p className="submissions-forms-body">
+                                    Add up to 5 authors.
+                                </p>
 
-                        <div className="submissions-forms-control">
-                            <RepeatableField
-                                FieldComponent={TextField}
-                                values={authors}
-                                onChange={onAuthorsChange}
-                                maxFields={5}
-                                minFields={1}
-                                error={validationErrors.authors}
-                                addLabel="Add additional author"
-                                removeLabel="Remove author"
-                                getFieldProps={(index) => ({
-                                    required: true,
-                                    placeholder: `Author ${index + 1}`,
-                                    'aria-label': `Author ${index + 1}`,
-                                })}
-                            />
-                        </div>
-                    </section>
+                                <div className="submissions-forms-control">
+                                    <RepeatableField
+                                        FieldComponent={TextField}
+                                        values={artworkForm.authors}
+                                        onChange={(value) => onArtworkFormChange('authors', value)}
+                                        maxFields={5}
+                                        minFields={1}
+                                        error={validationErrors.authors}
+                                        addLabel="Add additional author"
+                                        removeLabel="Remove author"
+                                        getFieldProps={(index) => ({
+                                            required: true,
+                                            placeholder: `Author ${index + 1}`,
+                                            'aria-label': `Author ${index + 1}`,
+                                        })}
+                                    />
+                                </div>
+                            </section>
+                        </>
+                    )}
+
+                    {isCollectionSubmission && (
+                        <>
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Select artworks
+                                </h2>
+
+                                <p className="submissions-forms-body">
+                                    Select the published artworks you want to include in your collection.
+                                </p>
+
+                                <div className="submissions-forms-control">
+                                    {/* Artwork selection component will be implemented here. */}
+                                    {validationErrors.artworkIds && (
+                                        <FormError>
+                                            {validationErrors.artworkIds}
+                                        </FormError>
+                                    )}
+                                </div>
+                            </section>
+
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Title
+                                </h2>
+
+                                <div className="submissions-forms-control">
+                                    <TextField
+                                        value={collectionForm.title}
+                                        onChange={(value) => onCollectionFormChange('title', value)}
+                                        maxLength={200}
+                                        showCharacterCount
+                                        error={validationErrors.title}
+                                        size="large"
+                                        placeholder="Enter the title of the collection"
+                                        required
+                                    />
+                                </div>
+                            </section>
+
+                            <section className="submissions-forms-subsection">
+                                <h2 className="submissions-forms-header">
+                                    Description (optional)
+                                </h2>
+
+                                <div className="submissions-forms-control">
+                                    <TextField
+                                        value={collectionForm.description}
+                                        onChange={(value) => onCollectionFormChange('description', value)}
+                                        maxLength={2000}
+                                        showCharacterCount
+                                        size="large"
+                                        multiline
+                                        rows={8}
+                                        placeholder="Enter the description of the collection"
+                                    />
+                                </div>
+                            </section>
+                        </>
+                    )}
 
                     <section className="submissions-forms-subsection">
                         <h2 className="submissions-forms-header">
@@ -191,7 +254,9 @@ const SubmissionsFormsSection = ({
                             type="submit"
                             variant="filled"
                         >
-                            Submit artwork
+                            {isArtworkSubmission
+                                ? 'Submit artwork'
+                                : 'Submit collection'}
                         </Button>
 
                         {submissionError && (

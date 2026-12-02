@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getYearOptions } from '../../utils/getYearOptions'
-import { createSubmission } from '../../services/artworkSubmissions'
+import { createSubmission as createArtworkSubmission } from '../../services/artworkSubmissions'
+import { createSubmission as createCollectionSubmission } from '../../services/collectionSubmissions'
 import VisitorLayout from '../../components/layout/VisitorLayout'
 import SubmissionsIntroSection from '../../components/page-sections/submissions/SubmissionsIntroSection'
 import SubmissionsFormsSection from '../../components/page-sections/submissions/SubmissionsFormsSection'
@@ -9,21 +10,27 @@ import SubmissionsNextStepsSection from '../../components/page-sections/submissi
 
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024
 
-const ALLOWED_IMAGE_TYPES = new Set([
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-])
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 const ALLOWED_IMAGE_EXTENSIONS = /\.(jpe?g|png|webp)$/i
 
 const SubmissionsPage = () => {
     const [submissionType, setSubmissionType] = useState('artwork')
     const [imageFile, setImageFile] = useState(null)
-    const [title, setTitle] = useState('')
-    const [description, setDescription] = useState('')
-    const [creationYear, setCreationYear] = useState('')
-    const [authors, setAuthors] = useState([''])
+
+    const [artworkForm, setArtworkForm] = useState({
+        title: '',
+        description: '',
+        creationYear: '',
+        authors: [''],
+    })
+
+    const [collectionForm, setCollectionForm] = useState({
+        title: '',
+        description: '',
+        artworkIds: [],
+    })
+
     const [email, setEmail] = useState('')
     const [validationErrors, setValidationErrors] = useState({})
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -40,7 +47,7 @@ const SubmissionsPage = () => {
 
         try {
             const firstInvalidElement = formRef.current?.querySelector(
-                '[aria-invalid="true"]'
+                '[aria-invalid="true"]',
             )
 
             if (firstInvalidElement) {
@@ -55,6 +62,20 @@ const SubmissionsPage = () => {
             shouldFocusError.current = false
         }
     }, [validationErrors])
+
+    const handleArtworkFormChange = (field, value) => {
+        setArtworkForm((previous) => ({
+            ...previous,
+            [field]: value,
+        }))
+    }
+
+    const handleCollectionFormChange = (field, value) => {
+        setCollectionForm((previous) => ({
+            ...previous,
+            [field]: value,
+        }))
+    }
 
     const validateImage = (file) => {
         if (!file) {
@@ -85,41 +106,81 @@ const SubmissionsPage = () => {
         }))
     }
 
-    const validateForm = () => {
-        const nextValidationErrors = {}
+    const validateEmail = () => {
+        const normalizedEmail = email.trim()
+
+        if (!normalizedEmail) {
+            return 'Please enter your email address.'
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            return 'Please enter a valid email address.'
+        }
+
+        return ''
+    }
+
+    const validateArtworkForm = () => {
+        const errors = {}
 
         const imageError = validateImage(imageFile)
 
-        const normalizedEmail = email.trim()
-
         if (imageError) {
-            nextValidationErrors.image = imageError
+            errors.image = imageError
         }
 
-        if (!title.trim()) {
-            nextValidationErrors.title = 'Please enter a title.'
-        }
-
-        if (!yearOptions.some((option) => option.value === creationYear)) {
-            nextValidationErrors.creationYear = 'Please select a creation year.'
+        if (!artworkForm.title.trim()) {
+            errors.title = 'Please enter a title.'
         }
 
         if (
-            authors.length === 0 ||
-            authors.length > 5 ||
-            authors.some((author) => !author.trim())
+            !yearOptions.some(
+                (option) => option.value === artworkForm.creationYear,
+            )
         ) {
-            nextValidationErrors.authors = 'Please provide between 1 and 5 valid authors.'
+            errors.creationYear = 'Please select a creation year.'
         }
 
-        if (!normalizedEmail) {
-            nextValidationErrors.email = 'Please enter your email address.'
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            nextValidationErrors.email = 'Please enter a valid email address.'
+        if (
+            artworkForm.authors.length === 0 ||
+            artworkForm.authors.length > 5 ||
+            artworkForm.authors.some((author) => !author.trim())
+        ) {
+            errors.authors = 'Please provide between 1 and 5 valid authors.'
         }
-        setValidationErrors(nextValidationErrors)
 
-        return Object.keys(nextValidationErrors).length === 0
+        return errors
+    }
+
+    const validateCollectionForm = () => {
+        const errors = {}
+
+        if (!collectionForm.title.trim()) {
+            errors.title = 'Please enter a title.'
+        }
+
+        if (collectionForm.artworkIds.length === 0) {
+            errors.artworkIds = 'Please select at least one artwork.'
+        }
+
+        return errors
+    }
+
+    const validateForm = () => {
+        const errors =
+            submissionType === 'artwork'
+                ? validateArtworkForm()
+                : validateCollectionForm()
+
+        const emailError = validateEmail()
+
+        if (emailError) {
+            errors.email = emailError
+        }
+
+        setValidationErrors(errors)
+
+        return Object.keys(errors).length === 0
     }
 
     const handleSubmit = async (submitEvent) => {
@@ -127,9 +188,7 @@ const SubmissionsPage = () => {
 
         if (isSubmitting) return
 
-        const isValid = validateForm()
-
-        if (!isValid) {
+        if (!validateForm()) {
             shouldFocusError.current = true
             return
         }
@@ -139,22 +198,30 @@ const SubmissionsPage = () => {
         setSubmissionSuccess(false)
 
         try {
-            const submissionData = {
-                imageFile,
-                title: title.trim(),
-                description: description.trim() || null,
-                year: Number(creationYear),
-                authors: authors.map((author) => author.trim()),
-                email: email.trim(),
+            if (submissionType === 'artwork') {
+                await createArtworkSubmission({
+                    imageFile,
+                    title: artworkForm.title.trim(),
+                    description: artworkForm.description.trim() || null,
+                    year: Number(artworkForm.creationYear),
+                    authors: artworkForm.authors.map((author) => author.trim()),
+                    email: email.trim(),
+                })
+            } else {
+                await createCollectionSubmission({
+                    title: collectionForm.title.trim(),
+                    description: collectionForm.description.trim() || null,
+                    email: email.trim(),
+                    artworkIds: collectionForm.artworkIds,
+                })
             }
-
-            await createSubmission(submissionData)
 
             setSubmissionSuccess(true)
         } catch (error) {
-            console.error('Artwork submission failed:', error)
+            console.error(`${submissionType} submission failed:`, error)
+
             setSubmissionError(
-                'Your submission could not be completed. Please try again.'
+                'Your submission could not be completed. Please try again.',
             )
         } finally {
             setIsSubmitting(false)
@@ -166,11 +233,22 @@ const SubmissionsPage = () => {
         setSubmissionError('')
         setValidationErrors({})
         setSubmissionType('artwork')
+
         setImageFile(null)
-        setTitle('')
-        setDescription('')
-        setCreationYear('')
-        setAuthors([''])
+
+        setArtworkForm({
+            title: '',
+            description: '',
+            creationYear: '',
+            authors: [''],
+        })
+
+        setCollectionForm({
+            title: '',
+            description: '',
+            artworkIds: [],
+        })
+
         setEmail('')
     }
 
@@ -184,15 +262,11 @@ const SubmissionsPage = () => {
                         onSubmissionTypeChange={setSubmissionType}
                         imageFile={imageFile}
                         onImageChange={handleImageChange}
-                        title={title}
-                        onTitleChange={setTitle}
-                        description={description}
-                        onDescriptionChange={setDescription}
+                        artworkForm={artworkForm}
+                        onArtworkFormChange={handleArtworkFormChange}
                         yearOptions={yearOptions}
-                        creationYear={creationYear}
-                        onCreationYearChange={setCreationYear}
-                        authors={authors}
-                        onAuthorsChange={setAuthors}
+                        collectionForm={collectionForm}
+                        onCollectionFormChange={handleCollectionFormChange}
                         email={email}
                         onEmailChange={setEmail}
                         validationErrors={validationErrors}
@@ -204,12 +278,11 @@ const SubmissionsPage = () => {
             ) : (
                 <>
                     <SubmissionsConfirmationSection />
-                    <SubmissionsNextStepsSection 
+                    <SubmissionsNextStepsSection
                         onSubmitAnother={handleSubmitAnother}
                     />
                 </>
             )}
-
         </VisitorLayout>
     )
 }
